@@ -265,6 +265,7 @@ model Order {
   transactions            PaymentTransaction[]
 
   @@index([userId])
+  @@index([createdAt])
 }
 
 model OrderItem {
@@ -311,13 +312,11 @@ model PaymentTransaction {
 
 model ShippingZone {
   id            String  @id @default(uuid())
-  governorate   String
+  governorate   String  @unique
   zone          String?
   deliveryFee   Decimal @db.Decimal(12, 2)
   estimatedDays Int
   isActive      Boolean @default(true)
-
-  @@index([governorate])
 }
 
 model PhoneVerification {

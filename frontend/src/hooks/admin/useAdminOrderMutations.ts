@@ -1,53 +1,67 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { orderService } from '@/services/order.service';
-import { adminQueryKeys } from './queryKeys';
-import { useCacheClear } from './useCacheClear';
+import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import type { AdminOrderUpdatePayload } from '@/types/admin/orders';
+import { adminApi } from '@/services/admin/adminApi';
+import { getApiErrorCode, getApiErrorMessage } from '@/lib/api/error';
+import { adminQueryKeys } from './queryKeys';
+import type { AdminStatusChangePayload } from '@/types/admin/orders';
 
-// --- Update Order Status (+ optional notification) ---
-export function useAdminUpdateOrderMutation() {
+/** Invalidate every view that can show this order after a mutation. */
+function useOrderInvalidation(orderNumber: string) {
   const queryClient = useQueryClient();
-  const cacheClear = useCacheClear();
+  return async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['admin', 'user-orders'] }),
+      queryClient.invalidateQueries({ queryKey: adminQueryKeys.orderDetail(orderNumber) }),
+    ]);
+  };
+}
+
+/** Status change; a race conflict is summarized in the admin's language (FR-023). */
+export function useAdminUpdateOrderStatusMutation(orderNumber: string) {
+  const t = useTranslations('admin.orders.status');
+  const invalidate = useOrderInvalidation(orderNumber);
 
   return useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: string;
-      payload: AdminOrderUpdatePayload;
-    }) => orderService.adminUpdateOrder(id, payload),
-
-    onSuccess: async (_, { id }) => {
-      await cacheClear();
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
-      await queryClient.invalidateQueries({ queryKey: adminQueryKeys.order(id) });
-      toast.success('Order status updated successfully.');
+    mutationFn: (payload: AdminStatusChangePayload) =>
+      adminApi.updateOrderStatus(orderNumber, payload),
+    onSuccess: async () => {
+      // useOrderInvalidation already covers detail + list caches.
+      await invalidate();
+      toast.success(t('updated'));
     },
-
-    onError: () => {
-      toast.error('Failed to update order status. Please try again.');
+    onError: (error) => {
+      toast.error(
+        getApiErrorCode(error) === 'CONFLICT'
+          ? t('conflict')
+          : getApiErrorMessage(error, t('updateFailed')),
+      );
     },
   });
 }
 
-// --- Delete Order ---
-export function useAdminDeleteOrderMutation() {
-  const queryClient = useQueryClient();
-  const cacheClear = useCacheClear();
+/** Explicit cancellation with optional reason; releases reserved stock. */
+export function useAdminCancelOrderMutation(orderNumber: string) {
+  const t = useTranslations('admin.orders.cancel');
+  const invalidate = useOrderInvalidation(orderNumber);
 
   return useMutation({
-    mutationFn: (id: string) => orderService.adminDeleteOrder(id),
-
-    onSuccess: async () => {
-      await cacheClear();
-      await queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] });
-      toast.success('Order deleted successfully.');
+    mutationFn: (reason?: string) => adminApi.cancelOrder(orderNumber, reason),
+    onSuccess: async (result) => {
+      await invalidate();
+      if (result.refundRecorded) {
+        toast.success(t('refundNotice'));
+      } else {
+        toast.success(t('success'));
+      }
     },
-
-    onError: () => {
-      toast.error('Failed to delete order. Please try again.');
+    onError: (error) => {
+      toast.error(
+        getApiErrorCode(error) === 'CONFLICT'
+          ? t('notCancellable')
+          : getApiErrorMessage(error, t('failed')),
+      );
     },
   });
 }

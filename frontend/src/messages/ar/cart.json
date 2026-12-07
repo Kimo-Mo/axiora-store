@@ -9,6 +9,7 @@
   "subtotal": "المجموع الفرعي",
   "total": "الإجمالي",
   "shippingCalculated": "يتم حساب مصاريف الشحن والضرائب عند الدفع",
+  "freeDeliveryHint": "توصيل مجاني للطلبات فوق {amount}",
   "checkout": "متابعة الشراء",
   "signInToCheckout": "سجّل الدخول للمتابعة",
   "itemAdded": "تمت الإضافة إلى السلة",

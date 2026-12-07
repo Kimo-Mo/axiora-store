@@ -74,6 +74,7 @@ export default function CheckoutPage() {
   const {
     methods: enabledMethods,
     isLoading: methodsLoading,
+    refetch: refetchPaymentMethods,
   } = usePaymentMethods();
 
   const [selectedMethod, setSelectedMethod] = useState<StorePaymentMethod | null>(null);
@@ -219,6 +220,11 @@ export default function CheckoutPage() {
         setPlaceOrderError(
           code === 'PHONE_MISMATCH' ? t('errors.codPhoneMismatch') : t('errors.codPhoneRequired'),
         );
+      } else if (code === 'PAYMENT_METHOD_DISABLED') {
+        // The admin changed the store config while this checkout was open.
+        // Tell the customer and refetch so the disabled option disappears.
+        setPlaceOrderError(t('errors.paymentMethodDisabled'));
+        void refetchPaymentMethods();
       } else if (status === 400) {
         idempotencyKeyRef.current = '';
         setPlaceOrderError(

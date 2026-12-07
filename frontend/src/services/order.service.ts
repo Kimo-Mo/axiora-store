@@ -1,6 +1,4 @@
 import api from '../lib/api/axios';
-import { OrderListParams } from '@/types';
-import type { AdminOrderUpdatePayload } from '@/types/admin/orders';
 import type { CreateOrderPayload } from '@/types/checkout';
 import type { CheckoutQuoteDto } from '@/types/checkout';
 import type { StorePaymentMethod } from '@/types/payment';
@@ -56,33 +54,5 @@ export const orderService = {
       `/orders/${encodeURIComponent(orderNumber)}/cancel`
     );
     return response.data.data;
-  },
-
-  // --- Legacy admin shims (rebuilt with the admin UI in Phase 13) ---
-
-  /** @deprecated Legacy admin endpoint. Will be migrated to Express admin orders module in Phase 13. */
-  adminOrdersList: async (params?: OrderListParams) => {
-    const { data } = await api.get('/orders/admin/all', { params });
-    return data;
-  },
-  /** @deprecated Legacy admin endpoint. Will be migrated to Express admin orders module in Phase 12. */
-  adminOrdersStats: async () => {
-    const { data } = await api.get('/orders/admin/stats/');
-    return data;
-  },
-  /** @deprecated Legacy admin endpoint. Will be migrated to Express admin orders module in Phase 12. */
-  adminOrderDetails: async (id: string) => {
-    const { data } = await api.get(`/orders/admin/${id}`);
-    return data;
-  },
-  /** @deprecated Legacy admin endpoint. Will be migrated to Express admin orders module in Phase 12. */
-  adminUpdateOrder: async (id: string, payload: AdminOrderUpdatePayload) => {
-    const { data } = await api.patch(`/orders/admin/${id}/`, payload);
-    return data;
-  },
-  /** @deprecated Legacy admin endpoint. Will be migrated to Express admin orders module in Phase 12. */
-  adminDeleteOrder: async (id: string) => {
-    const { data } = await api.delete(`/orders/admin/${id}/`);
-    return data;
   },
 };

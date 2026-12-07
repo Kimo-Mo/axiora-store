@@ -1071,31 +1071,28 @@ async function main(): Promise<void> {
   console.log("Seeded shipping zones");
 
   // 7. Application settings (idempotent via key upsert)
+  //
+  // Values are plain JSON numbers (or JSON null for the free-delivery
+  // threshold, meaning the waiver is disabled). Re-running the seed also
+  // normalizes any legacy wrapper-object rows left by earlier phases.
   await prisma.setting.upsert({
     where: { key: "COD_FEE" },
-    update: { value: { amount: 30 } },
-    create: { key: "COD_FEE", value: { amount: 30 } },
+    update: { value: 30 },
+    create: { key: "COD_FEE", value: 30 },
   });
   await prisma.setting.upsert({
     where: { key: "FREE_SHIPPING_THRESHOLD" },
-    update: { value: { amount: 1000 } },
-    create: { key: "FREE_SHIPPING_THRESHOLD", value: { amount: 1000 } },
+    update: { value: 1000 },
+    create: { key: "FREE_SHIPPING_THRESHOLD", value: 1000 },
   });
   await prisma.setting.upsert({
     where: { key: "LOW_STOCK_THRESHOLD" },
-    update: { value: { quantity: 5 } },
-    create: { key: "LOW_STOCK_THRESHOLD", value: { quantity: 5 } },
+    update: { value: 5 },
+    create: { key: "LOW_STOCK_THRESHOLD", value: 5 },
   });
-  // Payment enablement is a business toggle an admin owns (Phase 13 surfaces the UI);
-  // it is separate from provider capability, which is decided by the presence of
-  // credentials in the environment (research D-7). Either gate alone is a bug:
-  // flag-on-without-keys offers a payment the backend cannot complete, and
-  // keys-without-flag silently hides a working method.
-  await prisma.setting.upsert({
-    where: { key: "PAYMENT_METHODS_ENABLED" },
-    update: { value: { COD: true, ONLINE: true } },
-    create: { key: "PAYMENT_METHODS_ENABLED", value: { COD: true, ONLINE: true } },
-  });
+  // Payment-method availability is derived server-side (COD always; ONLINE
+  // only when the gateway credentials are configured), so there is no stored
+  // toggle to seed.
   // Abandoned-payment window (research D-2). Re-initiation restarts it, so a customer
   // who clicks "Pay now" near the boundary is never cancelled mid-payment.
   await prisma.setting.upsert({

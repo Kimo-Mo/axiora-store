@@ -9,6 +9,7 @@
   "subtotal": "Subtotal",
   "total": "Total",
   "shippingCalculated": "Shipping and taxes calculated at checkout",
+  "freeDeliveryHint": "Free delivery on orders over {amount}",
   "checkout": "Proceed to Checkout",
   "signInToCheckout": "Sign in to Checkout",
   "itemAdded": "Added to cart",

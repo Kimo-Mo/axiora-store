@@ -1,20 +1,30 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import { AppError, ConflictError, NotFoundError, ValidationError } from "../../shared/errors.js";
-import { round2 } from "../../shared/utils/currency.js";
+import { moneyString, round2 } from "../../shared/utils/currency.js";
 import { getPaginationParams } from "../../shared/utils/pagination.js";
 import { canonicalizePhone } from "../../shared/utils/phone.js";
 import { getOrCreateCart } from "../carts/carts.service.js";
+import {
+  getCodFee,
+  getEnabledPaymentMethods,
+  getFreeShippingThreshold,
+} from "../settings/settings.service.js";
 import { nextOrderNumber } from "./order-number.js";
-import { assertTransition, canTransition } from "./order-transitions.js";
+import { allowedNextStatuses, assertTransition, canTransition } from "./order-transitions.js";
 import { DEFAULT_CURRENCY } from "./orders.types.js";
 import type {
+  AdminCancelResultDto,
+  AdminCodVerificationDto,
+  AdminOrderCustomerDetail,
+  AdminOrderCustomerSummary,
   AdminOrderDto,
+  AdminOrderItemDto,
   AdminOrderListItemDto,
   AdminOrderListResultDto,
+  AdminPaymentTransactionDto,
   CheckoutQuoteDto,
   CreateOrderInput,
-  OrderCustomerSummary,
   OrderDto,
   OrderItemDto,
   OrderListResultDto,
@@ -29,6 +39,22 @@ import type {
 
 type PrismaTransactionClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
+/**
+ * The free-delivery waiver (D-1, FR-039/FR-041) — one rule for both the quote
+ * and the persisted order so the two can never drift (review S1): shipping is
+ * free when the merchandise basis (subtotal after discounts) reaches the
+ * configured threshold, otherwise the zone fee stands. A threshold of 0
+ * disables the waiver.
+ */
+function effectiveShippingFee(params: {
+  basis: number;
+  threshold: number;
+  zoneFee: number;
+}): { shippingFee: number; active: boolean } {
+  const active = params.threshold > 0 && round2(params.basis) >= params.threshold;
+  return { shippingFee: active ? 0 : params.zoneFee, active };
+}
+
 /** Include clause for hydrating a full order with items and history. */
 const orderInclude = {
   items: true,
@@ -37,16 +63,14 @@ const orderInclude = {
 
 type OrderWithRelations = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 
+/** Admin detail include: the customer view plus the widened user and attempts. */
+const adminOrderInclude = {
+  ...orderInclude,
+  transactions: { orderBy: { createdAt: "asc" as const } },
+  user: { select: { id: true, fullName: true, email: true, phone: true, phoneVerified: true } },
+} satisfies Prisma.OrderInclude;
 
-
-/** Read a `{ amount: number }` setting payload (research D-4: fallback 0). */
-function getSettingAmount(value: Prisma.JsonValue | null | undefined): number {
-  if (value && typeof value === "object" && !Array.isArray(value) && "amount" in value) {
-    const amount = (value as { amount?: unknown }).amount;
-    if (typeof amount === "number") return amount;
-  }
-  return 0;
-}
+type AdminOrderWithRelations = Prisma.OrderGetPayload<{ include: typeof adminOrderInclude }>;
 
 function hydrateOrderItem(item: OrderWithRelations["items"][number]): OrderItemDto {
   return {
@@ -222,10 +246,20 @@ export async function quote(
   const zone = await loadActiveZone(prisma, input.governorate);
 
   const subtotal = round2(cart.items.reduce((sum, item) => sum + item.lineTotal, 0));
-  const shippingFee = round2(Number(zone.deliveryFee));
-  const codSetting = await prisma.setting.findUnique({ where: { key: "COD_FEE" } });
-  const codFee = input.paymentMethod === "COD" ? round2(getSettingAmount(codSetting?.value)) : 0;
+  const zoneFee = round2(Number(zone.deliveryFee));
+  const [codFeeSetting, threshold] = await Promise.all([
+    getCodFee(prisma),
+    getFreeShippingThreshold(prisma),
+  ]);
+  const codFee = input.paymentMethod === "COD" ? round2(codFeeSetting) : 0;
   const discountTotal = 0;
+  // The waiver decision is made here, inside the same calculation that forms
+  // the total, from the merchandise subtotal after discounts only (FR-039).
+  const { shippingFee, active: freeDeliveryActive } = effectiveShippingFee({
+    basis: subtotal - discountTotal,
+    threshold: threshold ?? 0,
+    zoneFee,
+  });
   const total = round2(subtotal - discountTotal + shippingFee + codFee);
 
   const unavailableItems = unavailableFromCart(cart.items);
@@ -240,6 +274,10 @@ export async function quote(
     estimatedDays: zone.estimatedDays,
     isOrderable: cart.items.length > 0 && unavailableItems.length === 0,
     unavailableItems,
+    freeDelivery: {
+      active: freeDeliveryActive,
+      threshold: threshold !== null && threshold > 0 ? moneyString(threshold) : null,
+    },
   };
 }
 
@@ -265,6 +303,23 @@ export async function createOrder(
         throw new ValidationError("Idempotency key already in use");
       }
       return { order: hydrateOrder(existing), idempotentReplay: true };
+    }
+
+    // 1.4 Payment-method availability (derived server-side: COD is always
+    //     offered; ONLINE only when the payment gateway is configured). This
+    //     sits after the replay check so orders placed before a configuration
+    //     change stay readable/replayable.
+    const enabledMethods = await getEnabledPaymentMethods();
+    if (!enabledMethods.includes(input.paymentMethod)) {
+      throw new AppError(
+        input.paymentMethod === "COD"
+          ? "Cash on Delivery is currently disabled"
+          : "Online payment is not currently available",
+        409,
+        "PAYMENT_METHOD_DISABLED",
+        true,
+        { paymentMethod: input.paymentMethod },
+      );
     }
 
     // 1.5 COD phone gate (FR-012). Inside the transaction so a phone change
@@ -324,7 +379,7 @@ export async function createOrder(
 
     // 5. Resolve the active shipping zone by the address's governorate.
     const zone = await loadActiveZone(tx, addressBase.governorate);
-    const shippingFee = round2(Number(zone.deliveryFee));
+    const zoneFee = round2(Number(zone.deliveryFee));
 
     const shippingAddressSnapshot: ShippingAddressSnapshot = {
       ...addressBase,
@@ -333,9 +388,20 @@ export async function createOrder(
 
     // 6. Server-side totals from authoritative prices, zone, and settings.
     const subtotal = round2(cart.items.reduce((sum, item) => sum + item.lineTotal, 0));
-    const codSetting = await tx.setting.findUnique({ where: { key: "COD_FEE" } });
-    const codFee = input.paymentMethod === "COD" ? round2(getSettingAmount(codSetting?.value)) : 0;
+    const [codFeeSetting, threshold] = await Promise.all([
+      getCodFee(tx),
+      getFreeShippingThreshold(tx),
+    ]);
+    const codFee = input.paymentMethod === "COD" ? round2(codFeeSetting) : 0;
     const discountTotal = 0;
+    // One shared waiver rule for the quote and the persisted order (helper
+    // above): `shippingFee` is 0 when waived, so the stored money invariant
+    // holds without a synthetic discount row (D-1, FR-041).
+    const { shippingFee, active: freeDeliveryActive } = effectiveShippingFee({
+      basis: subtotal - discountTotal,
+      threshold: threshold ?? 0,
+      zoneFee,
+    });
     const total = round2(subtotal - discountTotal + shippingFee + codFee);
 
     // 7. Atomic reservation per item (D-2). A single conditional UPDATE — no
@@ -632,27 +698,177 @@ const adminCustomerSelect = {
   id: true,
   fullName: true,
   email: true,
+  phone: true,
+  phoneVerified: true,
 } satisfies Prisma.UserSelect;
 
-function toCustomerSummary(user: { id: string; fullName: string; email: string }): OrderCustomerSummary {
-  return { id: user.id, fullName: user.fullName, email: user.email };
+function toCustomerSummary(user: {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+}): AdminOrderCustomerSummary {
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email,
+    phone: user.phone,
+  };
+}
+
+function toCustomerDetail(user: AdminOrderWithRelations["user"]): AdminOrderCustomerDetail {
+  return { ...toCustomerSummary(user), phoneVerified: user.phoneVerified === true };
+}
+
+function hydrateAdminOrderItem(
+  item: AdminOrderWithRelations["items"][number],
+): AdminOrderItemDto {
+  return {
+    id: item.id,
+    productNameSnapshot: item.productNameSnapshot,
+    skuSnapshot: item.skuSnapshot,
+    variantSnapshot: item.variantSnapshot as unknown as VariantSnapshot,
+    unitPrice: moneyString(item.unitPrice),
+    quantity: item.quantity,
+    lineTotal: moneyString(item.lineTotal),
+    imageSnapshot: item.imageSnapshot,
+  };
+}
+
+function hydrateAdminTransaction(
+  transaction: AdminOrderWithRelations["transactions"][number],
+): AdminPaymentTransactionDto {
+  const metadata =
+    transaction.metadata && typeof transaction.metadata === "object" && !Array.isArray(transaction.metadata)
+      ? (transaction.metadata as Record<string, unknown>)
+      : null;
+  return {
+    id: transaction.id,
+    provider: transaction.provider,
+    providerTransactionId: transaction.providerTransactionId,
+    amount: moneyString(transaction.amount),
+    currency: transaction.currency,
+    status: transaction.status,
+    createdAt: transaction.createdAt.toISOString(),
+    metadata,
+  };
 }
 
 /**
- * Admin order list: paginated, newest first, with optional status filter and
- * order-number search (contracts/orders-api.md §2.1).
+ * Compare the captured delivery phone with the customer's *current* verified
+ * account phone. This is live state, never persisted: a later phone change
+ * changes the answer (FR-014, D-8). Missing pre-phase data degrades to null.
+ */
+function buildCodVerification(order: AdminOrderWithRelations): AdminCodVerificationDto {
+  const accountPhone = order.user.phone ?? null;
+  const verifiedMismatch =
+    order.user.phoneVerified === true &&
+    accountPhone !== null &&
+    canonicalizePhone(accountPhone) !== canonicalizePhone(order.customerPhoneSnapshot);
+  return {
+    deliveryPhone: order.customerPhoneSnapshot,
+    accountPhone,
+    accountPhoneVerified: order.user.phoneVerified === true,
+    verifiedMismatch,
+  };
+}
+
+/** Admin hydration: stored money as strings, plus the admin-only blocks (D-8). */
+function hydrateAdminOrder(order: AdminOrderWithRelations): AdminOrderDto {
+  const snapshot = order.shippingAddressSnapshot as unknown as ShippingAddressSnapshot;
+  const transactions = order.transactions.map(hydrateAdminTransaction);
+  return {
+    id: order.id,
+    orderNumber: order.orderNumber,
+    status: order.status,
+    paymentMethod: order.paymentMethod as PaymentMethod,
+    paymentStatus: order.paymentStatus,
+    subtotal: moneyString(order.subtotal),
+    discountTotal: moneyString(order.discountTotal),
+    shippingFee: moneyString(order.shippingFee),
+    codFee: moneyString(order.codFee),
+    total: moneyString(order.total),
+    currency: order.currency,
+    shippingAddressSnapshot: snapshot,
+    customerPhoneSnapshot: order.customerPhoneSnapshot,
+    notes: order.notes,
+    estimatedDeliveryDays: snapshot?.estimatedDeliveryDays ?? null,
+    items: order.items.map(hydrateAdminOrderItem),
+    statusHistory: order.statusHistory.map(hydrateHistoryEntry),
+    createdAt: order.createdAt.toISOString(),
+    transactions,
+    customer: toCustomerDetail(order.user),
+    codVerification: buildCodVerification(order),
+    allowedNextStatuses: allowedNextStatuses(order.status).filter((next) =>
+      canTransition(order.status, next, "ADMIN"),
+    ),
+    allowedCancel: canTransition(order.status, "CANCELLED", "ADMIN"),
+    payments: {
+      method: order.paymentMethod as PaymentMethod,
+      status: order.paymentStatus,
+      refundOwed:
+        order.paymentStatus === "REFUNDED" || transactions.some((entry) => entry.status === "REFUNDED"),
+    },
+  };
+}
+
+/** A timezone-less ISO datetime is treated as UTC, matching the bare-date rule (review S6). */
+function parseRangeBound(value: string): Date {
+  if (/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value)) return new Date(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(value); // date-only parses as UTC
+  return new Date(`${value}Z`);
+}
+
+/** Inclusive lower bound; a bare `YYYY-MM-DD` means the start of that day (UTC). */
+function startOfRange(value: string): Date {
+  const parsed = parseRangeBound(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) parsed.setUTCHours(0, 0, 0, 0);
+  return parsed;
+}
+
+/** Inclusive upper bound; a bare `YYYY-MM-DD` means the end of that day (UTC). */
+function endOfRange(value: string): Date {
+  const parsed = parseRangeBound(value);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) parsed.setUTCHours(23, 59, 59, 999);
+  return parsed;
+}
+
+/**
+ * Admin order list: paginated, newest first. Every filter composes into one
+ * `where` with AND semantics, and the count reflects the same predicate
+ * (FR-006..FR-008, D-7).
  */
 export async function listAdminOrders(query: {
   page?: number;
   limit?: number;
   status?: OrderStatus;
+  paymentMethod?: PaymentMethod;
+  from?: string;
+  to?: string;
   q?: string;
+  userId?: string;
 }): Promise<AdminOrderListResultDto> {
   const { page, limit, skip, take } = getPaginationParams(query);
   const where: Prisma.OrderWhereInput = {
     ...(query.status ? { status: query.status } : {}),
-    ...(query.q ? { orderNumber: { contains: query.q, mode: "insensitive" } } : {}),
+    ...(query.paymentMethod ? { paymentMethod: query.paymentMethod } : {}),
+    ...(query.userId ? { userId: query.userId } : {}),
   };
+
+  if (query.from || query.to) {
+    where.createdAt = {
+      ...(query.from ? { gte: startOfRange(query.from) } : {}),
+      ...(query.to ? { lte: endOfRange(query.to) } : {}),
+    };
+  }
+
+  if (query.q) {
+    where.OR = [
+      { orderNumber: { contains: query.q, mode: "insensitive" } },
+      { user: { fullName: { contains: query.q, mode: "insensitive" } } },
+      { user: { phone: { contains: query.q, mode: "insensitive" } } },
+    ];
+  }
 
   const [orders, total] = await Promise.all([
     prisma.order.findMany({
@@ -671,7 +887,7 @@ export async function listAdminOrders(query: {
     status: order.status,
     paymentMethod: order.paymentMethod as PaymentMethod,
     paymentStatus: order.paymentStatus as AdminOrderListItemDto["paymentStatus"],
-    total: round2(Number(order.total)),
+    total: moneyString(order.total),
     currency: order.currency,
     itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
     createdAt: order.createdAt.toISOString(),
@@ -685,18 +901,19 @@ export async function listAdminOrders(query: {
 }
 
 /**
- * Admin order detail: the full customer view plus the customer identity block
- * (contracts/orders-api.md §2.2).
+ * Admin order detail: stored breakdown and snapshots verbatim, plus customer
+ * identity, payment attempts, COD verification and the legal next statuses
+ * (admin-orders-api.md §2).
  */
 export async function getAdminOrderByNumber(orderNumber: string): Promise<AdminOrderDto> {
   const order = await prisma.order.findUnique({
     where: { orderNumber },
-    include: { ...orderInclude, user: { select: adminCustomerSelect } },
+    include: adminOrderInclude,
   });
   if (!order) {
     throw new NotFoundError("Order not found");
   }
-  return { ...hydrateOrder(order), customer: toCustomerSummary(order.user) };
+  return hydrateAdminOrder(order);
 }
 
 type StockTransitionItem = { id: string; quantity: number; variantSnapshot: unknown };
@@ -834,11 +1051,98 @@ export async function changeOrderStatus(input: {
 
     const refreshed = await tx.order.findUnique({
       where: { id: order.id },
-      include: { ...orderInclude, user: { select: adminCustomerSelect } },
+      include: adminOrderInclude,
     });
     if (!refreshed) {
       throw new Error("Order vanished inside the status-change transaction");
     }
-    return { ...hydrateOrder(refreshed), customer: toCustomerSummary(refreshed.user) };
+    return hydrateAdminOrder(refreshed);
+  });
+}
+
+/**
+ * Deliberate admin cancellation (admin-orders-api.md §4, D-9).
+ *
+ * Shares the transition matrix, race guard and reservation-release helper with
+ * the other paths. A paid ONLINE order additionally records the refund-owed
+ * marker without moving money; the response tells the UI to say the refund is
+ * handled outside the store (FR-024..FR-028).
+ */
+export async function adminCancelOrder(input: {
+  orderNumber: string;
+  adminUserId: string;
+  reason?: string;
+}): Promise<AdminCancelResultDto> {
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { orderNumber: input.orderNumber },
+      include: { items: true },
+    });
+    if (!order) {
+      throw new NotFoundError("Order not found");
+    }
+
+    assertTransition(order.status, "CANCELLED", "ADMIN");
+
+    const updated = await tx.order.updateMany({
+      where: { id: order.id, status: order.status },
+      data: { status: "CANCELLED" },
+    });
+    if (updated.count === 0) {
+      throw new ConflictError(
+        "Order status changed while this request was processed; reload and retry",
+        { orderNumber: input.orderNumber },
+      );
+    }
+
+    // Reservation only — physical stock is untouched (FR-026).
+    await releaseOrderReservations(tx, order.items);
+
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: order.id,
+        status: "CANCELLED",
+        actor: "ADMIN",
+        note: input.reason?.trim() ? input.reason.trim() : "Cancelled by administrator",
+      },
+    });
+
+    let refundRecorded = false;
+    if (order.paymentMethod === "ONLINE" && order.paymentStatus === "PAID") {
+      const successTx = await tx.paymentTransaction.findFirst({
+        where: { orderId: order.id, status: "SUCCESS" },
+        orderBy: { createdAt: "desc" },
+      });
+      await tx.order.update({ where: { id: order.id }, data: { paymentStatus: "REFUNDED" } });
+      await tx.paymentTransaction.create({
+        data: {
+          orderId: order.id,
+          provider: "manual",
+          amount: order.total,
+          currency: order.currency,
+          status: "REFUNDED",
+          metadata: {
+            reason: "order_cancelled_by_admin",
+            refundsOriginalTransaction: successTx?.id ?? null,
+            cancelledBy: input.adminUserId,
+          },
+        },
+      });
+      refundRecorded = true;
+    }
+
+    const refreshed = await tx.order.findUnique({
+      where: { id: order.id },
+      include: adminOrderInclude,
+    });
+    if (!refreshed) {
+      throw new Error("Order vanished inside the cancellation transaction");
+    }
+
+    return {
+      order: hydrateAdminOrder(refreshed),
+      refundRecorded,
+      refundNotice: refundRecorded ? "REFUND_OUTSIDE_STORE" : null,
+    };
   });
 }

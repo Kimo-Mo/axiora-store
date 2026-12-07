@@ -532,5 +532,242 @@
     "stockAdjustFailed": "Failed to adjust stock",
     "thresholdUpdated": "Low-stock threshold updated",
     "thresholdUpdateFailed": "Failed to update low-stock threshold"
+  },
+  "orders": {
+    "title": "Orders",
+    "subtitle": "Search, filter and manage every order.",
+    "paymentMethod": {
+      "COD": "Cash on Delivery",
+      "ONLINE": "Online payment"
+    },
+    "list": {
+      "searchLabel": "Search",
+      "searchPlaceholder": "Order number, customer name or phone",
+      "statusLabel": "Status",
+      "allStatuses": "All statuses",
+      "paymentMethodLabel": "Payment method",
+      "allPaymentMethods": "All payment methods",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "clearFilters": "Clear filters",
+      "emptyTitle": "No orders match these filters",
+      "emptyHint": "Try a different status, payment method or date range.",
+      "viewDetails": "View order",
+      "columns": {
+        "orderNumber": "Order",
+        "date": "Placed",
+        "customer": "Customer",
+        "status": "Status",
+        "paymentMethod": "Payment",
+        "paymentStatus": "Payment status",
+        "total": "Total",
+        "items": "Items",
+        "actions": "Actions"
+      },
+      "pagination": {
+        "previous": "Previous",
+        "next": "Next",
+        "page": "Page {page} of {totalPages}"
+      },
+      "paymentMethods": {
+        "COD": "Cash on Delivery",
+        "ONLINE": "Online payment"
+      }
+    },
+    "detail": {
+      "title": "Order detail",
+      "backToOrders": "Back to orders",
+      "notFoundTitle": "Order not found",
+      "notFoundHint": "This order number does not exist.",
+      "orderNumber": "Order number",
+      "placedAt": "Placed at",
+      "statusLabel": "Status",
+      "paymentMethod": "Payment method",
+      "customerTitle": "Customer",
+      "phoneVerified": "Phone verified",
+      "phoneNotVerified": "Phone not verified",
+      "addressTitle": "Delivery address",
+      "floor": "Floor",
+      "apartment": "Apartment",
+      "landmark": "Landmark",
+      "estimatedDelivery": "Estimated delivery: {days} day(s)",
+      "moneyTitle": "Stored totals",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "shippingFee": "Delivery",
+      "codFee": "COD fee",
+      "total": "Total",
+      "notesTitle": "Order notes",
+      "itemsTitle": "Items",
+      "itemsTable": {
+        "sku": "SKU",
+        "quantity": "Qty"
+      },
+      "paymentTitle": "Payment",
+      "paymentStatus": "Payment status",
+      "refundOwed": "Refund owed",
+      "refundOwedYes": "Yes — refund handled outside the store",
+      "refundOwedNo": "No",
+      "transactionsTitle": "Payment attempts",
+      "noTransactions": "No payment attempts recorded.",
+      "transactionStatus": {
+        "PENDING": "Pending",
+        "SUCCESS": "Succeeded",
+        "FAILED": "Failed",
+        "REFUNDED": "Refunded"
+      },
+      "codTitle": "COD verification",
+      "codHint": "Live comparison between the delivery phone and the customer's current account phone.",
+      "codMismatchTitle": "Delivery phone differs from the verified account phone",
+      "codMismatchHint": "The account holder verified a different number. Confirm with the customer before dispatch.",
+      "deliveryPhone": "Delivery phone",
+      "accountPhone": "Account phone",
+      "noAccountPhone": "No account phone",
+      "accountVerified": "Verified",
+      "accountNotVerified": "Not verified",
+      "timelineTitle": "Order timeline",
+      "timelineEmpty": "No status history yet."
+    },
+    "status": {
+      "title": "Update status",
+      "hint": "Only transitions allowed by the order workflow are shown.",
+      "targetLabel": "New status",
+      "targetPlaceholder": "Select a status",
+      "noteLabel": "Note (optional)",
+      "notePlaceholder": "Why is this status changing?",
+      "confirm": "Update status",
+      "moveTo": "Move to {status}",
+      "updated": "Order status updated",
+      "updateFailed": "Could not update the order status",
+      "conflict": "This order changed while you were working. Reload and try the change again."
+    },
+    "cancel": {
+      "title": "Cancel order",
+      "confirm": "Yes, cancel it",
+      "keep": "Keep order",
+      "description": "Cancel this order? This cannot be undone.",
+      "warning": "Reserved stock is released immediately. If the order was paid online, a refund-owed record is created; the money itself is returned outside the store.",
+      "reasonLabel": "Cancellation reason (optional)",
+      "reasonPlaceholder": "Tell the team why this order is being cancelled",
+      "success": "Order cancelled",
+      "refundNotice": "This order was paid online. A refund has been recorded; the amount itself is returned outside the app.",
+      "failed": "Cancellation failed",
+      "notCancellable": "This order can no longer be cancelled"
+    }
+  },
+  "shipping": {
+    "title": "Shipping",
+    "subtitle": "Manage delivery zones, fees and estimates.",
+    "addZone": "Add delivery zone",
+    "tableTitle": "Delivery zones",
+    "zoneCount": "{count, plural, one {# zone} other {# zones}}",
+    "emptyTitle": "No delivery zones yet",
+    "emptyHint": "Add a zone to make checkout available in a governorate.",
+    "table": {
+      "governorate": "Governorate",
+      "zone": "Zone",
+      "deliveryFee": "Delivery fee",
+      "estimatedDays": "Est. days",
+      "active": "Active",
+      "actions": "Actions",
+      "edit": "Edit zone",
+      "delete": "Delete zone",
+      "toggleActive": "Toggle delivery for {governorate}"
+    },
+    "form": {
+      "createTitle": "Add delivery zone",
+      "editTitle": "Edit delivery zone",
+      "description": "One zone per governorate. The fee and estimate are used by the next quote.",
+      "governorate": "Governorate",
+      "governoratePlaceholder": "e.g. cairo",
+      "governorateHint": "Lowercase identifier used by the storefront; it must be unique.",
+      "zoneLabel": "Zone label (optional)",
+      "zonePlaceholder": "e.g. Zone A",
+      "deliveryFee": "Delivery fee",
+      "feeHint": "Must be greater than 0, up to 2 decimals.",
+      "estimatedDays": "Estimated days",
+      "daysHint": "Whole days, at least 1.",
+      "active": "Active",
+      "activeHint": "Inactive zones are hidden from checkout.",
+      "cancel": "Cancel",
+      "create": "Create zone",
+      "save": "Save changes",
+      "governorateExists": "A delivery zone for this governorate already exists. Edit it in the list instead."
+    },
+    "delete": {
+      "title": "Delete delivery zone",
+      "description": "Delete the delivery zone for \"{governorate}\"? Existing orders keep their stored fees.",
+      "warning": "Customers in this governorate will not be able to check out until a new zone is added.",
+      "cancel": "Keep zone",
+      "confirm": "Delete zone"
+    },
+    "toasts": {
+      "created": "Delivery zone created",
+      "createFailed": "Could not create the delivery zone",
+      "updated": "Delivery zone updated",
+      "updateFailed": "Could not update the delivery zone",
+      "deleted": "Delivery zone deleted",
+      "deleteFailed": "Could not delete the delivery zone"
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Payments, shipping and inventory configuration.",
+    "errors": {
+      "loadFailed": "Could not load settings.",
+      "retry": "Retry"
+    },
+    "payments": {
+      "title": "Payments",
+      "description": "Cash on Delivery fee and payment method availability.",
+      "codFeeLabel": "Cash on Delivery fee (EGP)",
+      "codFeeHint": "Applied to new COD orders. Existing orders keep their stored fee.",
+      "codFeeRequired": "The Cash on Delivery fee is required.",
+      "codFeeInvalid": "Enter an amount of 0 or more, with at most 2 decimals.",
+      "methodsTitle": "Payment methods",
+      "methodsHint": "Decided by the backend: Cash on Delivery is always available; online payment is offered when the gateway is configured.",
+      "methods": {
+        "COD": {
+          "name": "Cash on Delivery",
+          "hint": "Collected by the courier on delivery."
+        },
+        "ONLINE": {
+          "name": "Online payment",
+          "hint": "Requires a configured payment gateway."
+        }
+      },
+      "enabledBadge": "Offered at checkout",
+      "disabledBadge": "Not offered",
+      "gatewayTitle": "Online gateway",
+      "gatewayConfigured": "Configured",
+      "gatewayNotConfigured": "Not configured",
+      "gatewayHint": "Only readiness is shown. Credentials never leave the server.",
+      "save": "Save payments"
+    },
+    "shipping": {
+      "title": "Shipping",
+      "description": "The store-wide free-delivery threshold.",
+      "thresholdLabel": "Free-delivery threshold (EGP)",
+      "thresholdHint": "Orders whose merchandise subtotal reaches this amount get free delivery. Leave empty to disable the waiver.",
+      "thresholdInvalid": "Enter an amount of 0 or more, with at most 2 decimals.",
+      "enabled": "Free delivery applies from {amount} EGP.",
+      "disabled": "Free delivery is currently disabled.",
+      "zonesLink": "Manage delivery zones",
+      "save": "Save shipping"
+    },
+    "inventory": {
+      "title": "Inventory",
+      "description": "When variants are flagged as low on stock.",
+      "thresholdLabel": "Low-stock threshold (units)",
+      "thresholdUnit": "units",
+      "thresholdHint": "Variants whose available stock is at or below this count are flagged as low stock.",
+      "thresholdRequired": "The low-stock threshold is required.",
+      "thresholdInvalid": "Enter a whole number of 0 or more.",
+      "save": "Save inventory"
+    },
+    "toasts": {
+      "updated": "Setting updated",
+      "updateFailed": "Could not update the setting"
+    }
   }
 }

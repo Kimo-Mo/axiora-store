@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Search, AlertTriangle, Boxes } from 'lucide-react';
-import { LowStockThresholdPopover } from './LowStockThresholdPopover';
 
 interface InventoryFilterBarProps {
   search: string;
@@ -78,8 +77,6 @@ export function InventoryFilterBar({
             )}
           </Button>
         </div>
-
-        <LowStockThresholdPopover />
       </div>
     </div>
   );

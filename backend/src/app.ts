@@ -16,12 +16,12 @@ import { adminProductsRouter, productsRouter } from "./modules/products/products
 import { adminInventoryRouter } from "./modules/inventory/inventory.routes.js";
 import { cartsRouter } from "./modules/carts/carts.routes.js";
 import { adminOrdersRouter, checkoutRouter, ordersRouter } from "./modules/orders/orders.routes.js";
-import {
-  paymentMethodsRouter,
-  paymentsRouter,
-  paymentsWebhookRouter,
-} from "./modules/payments/payments.routes.js";
+import { paymentMethodsRouter, paymentsRouter, paymentsWebhookRouter } from "./modules/payments/payments.routes.js";
 import { adminShippingRouter, shippingRouter } from "./modules/shipping/shipping.routes.js";
+import {
+  adminSettingsRouter,
+  publicSettingsRouter,
+} from "./modules/settings/settings.routes.js";
 import { uploadsRouter } from "./modules/uploads/uploads.routes.js";
 import { adminDashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import { usersRouter } from "./modules/users/users.routes.js";
@@ -123,6 +123,11 @@ app.use("/api/v1/orders", ordersRouter);
 // can render the real list before the customer signs in.
 app.use("/api/v1/payment-methods", paymentMethodsRouter);
 
+// Public, allow-listed storefront settings (free-delivery threshold, COD fee,
+// genuinely offered payment methods). Hand-built projection only — never a
+// dump of the Setting table (FR-052, D-3).
+app.use("/api/v1/settings", publicSettingsRouter);
+
 // Payment initiation. Authenticated, ownership-scoped, and rate-limited; the
 // webhook half of this router is mounted above, before the CSRF guard.
 app.use("/api/v1/payments", paymentsRouter);
@@ -142,6 +147,7 @@ adminRouter.use("/products", adminProductsRouter);
 adminRouter.use("/inventory", adminInventoryRouter);
 adminRouter.use("/orders", adminOrdersRouter);
 adminRouter.use("/shipping", adminShippingRouter);
+adminRouter.use("/settings", adminSettingsRouter);
 adminRouter.use("/uploads", uploadsRouter);
 app.use("/api/v1/admin", adminRouter);
 

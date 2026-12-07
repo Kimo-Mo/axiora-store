@@ -7,6 +7,7 @@ import '../globals.css';
 import QueryProvider from '@/providers/QueryProvider';
 import { Toaster } from '@/components/ui';
 import { ThemeProvider } from '@/providers/ThemeProvider';
+import { DirectionProvider } from '@/providers/DirectionProvider';
 import NextTopLoader from 'nextjs-toploader';
 import CookieConsent from '@/components/layout/CookieConsent';
 import ScrollToTopButton from '@/components/layout/ScrollToTopButton';
@@ -108,10 +109,12 @@ export default async function LocaleLayout({
 
   setRequestLocale(locale);
 
+  const direction = getLocaleDirection(locale);
+
   return (
     <html
       lang={locale}
-      dir={getLocaleDirection(locale)}
+      dir={direction}
       suppressHydrationWarning
       data-scroll-behavior="smooth">
       <body className={`${display.variable} ${arabic.variable} font-sans antialiased`}>
@@ -132,18 +135,20 @@ export default async function LocaleLayout({
           speed={200}
         />
         <NextIntlClientProvider>
-          <QueryProvider>
-            <ThemeProvider
-              attribute="class"
-              defaultTheme="system"
-              enableSystem
-              disableTransitionOnChange>
-              {children}
-              <CookieConsent />
-              <ScrollToTopButton />
-              <Toaster />
-            </ThemeProvider>
-          </QueryProvider>
+          <DirectionProvider dir={direction}>
+            <QueryProvider>
+              <ThemeProvider
+                attribute="class"
+                defaultTheme="system"
+                enableSystem
+                disableTransitionOnChange>
+                {children}
+                <CookieConsent />
+                <ScrollToTopButton />
+                <Toaster />
+              </ThemeProvider>
+            </QueryProvider>
+          </DirectionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

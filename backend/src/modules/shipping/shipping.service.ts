@@ -1,5 +1,6 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
-import { NotFoundError } from "../../shared/errors.js";
+import { AppError, NotFoundError } from "../../shared/errors.js";
 import { round2 } from "../../shared/utils/currency.js";
 import type {
   CreateShippingZoneInput,
@@ -21,9 +22,24 @@ function hydrateRate(zone: ShippingZoneRecord): ShippingRateDto {
 
 function hydrateAdminZone(zone: ShippingZoneRecord): ShippingZoneAdminDto {
   return {
-    ...hydrateRate(zone),
+    id: zone.id,
+    governorate: zone.governorate,
+    zone: zone.zone,
+    // Admin DTO money crosses the wire as a string (admin-shipping-api.md §1).
+    deliveryFee: round2(Number(zone.deliveryFee)).toFixed(2),
+    estimatedDays: zone.estimatedDays,
     isActive: zone.isActive ?? true,
   };
+}
+
+function governorateExistsError(governorate: string, existingZoneId: string): AppError {
+  return new AppError(
+    `A delivery zone for governorate "${governorate}" already exists. Edit that zone instead.`,
+    409,
+    "GOVERNORATE_EXISTS",
+    true,
+    { governorate, existingZoneId },
+  );
 }
 
 /**
@@ -73,18 +89,34 @@ export async function getZoneById(id: string): Promise<ShippingZoneAdminDto> {
   return hydrateAdminZone(zone);
 }
 
-/** Create a new shipping zone (admin). */
+/** Create a new shipping zone (admin). One zone per governorate (FR-034). */
 export async function createZone(input: CreateShippingZoneInput): Promise<ShippingZoneAdminDto> {
-  const created = await prisma.shippingZone.create({
-    data: {
-      governorate: input.governorate.trim().toLowerCase(),
-      zone: input.zone?.trim() ?? null,
-      deliveryFee: round2(input.deliveryFee),
-      estimatedDays: input.estimatedDays,
-      isActive: input.isActive ?? true,
-    },
-  });
-  return hydrateAdminZone(created);
+  const governorate = input.governorate.trim().toLowerCase();
+
+  const existing = await prisma.shippingZone.findUnique({ where: { governorate } });
+  if (existing) {
+    throw governorateExistsError(governorate, existing.id);
+  }
+
+  try {
+    const created = await prisma.shippingZone.create({
+      data: {
+        governorate,
+        zone: input.zone?.trim() ?? null,
+        deliveryFee: round2(input.deliveryFee),
+        estimatedDays: input.estimatedDays,
+        isActive: input.isActive ?? true,
+      },
+    });
+    return hydrateAdminZone(created);
+  } catch (error) {
+    // Race backstop: the DB unique constraint is the final authority.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const raced = await prisma.shippingZone.findUnique({ where: { governorate } });
+      throw governorateExistsError(governorate, raced?.id ?? "");
+    }
+    throw error;
+  }
 }
 
 /** Update an existing shipping zone (admin). */
@@ -97,17 +129,38 @@ export async function updateZone(
     throw new NotFoundError(`Shipping zone not found with id: ${id}`);
   }
 
-  const updated = await prisma.shippingZone.update({
-    where: { id },
-    data: {
-      ...(input.governorate ? { governorate: input.governorate.trim().toLowerCase() } : {}),
-      ...(input.zone !== undefined ? { zone: input.zone?.trim() ?? null } : {}),
-      ...(input.deliveryFee !== undefined ? { deliveryFee: round2(input.deliveryFee) } : {}),
-      ...(input.estimatedDays !== undefined ? { estimatedDays: input.estimatedDays } : {}),
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-    },
-  });
-  return hydrateAdminZone(updated);
+  const nextGovernorate = input.governorate
+    ? input.governorate.trim().toLowerCase()
+    : existing.governorate;
+
+  if (nextGovernorate !== existing.governorate) {
+    const collision = await prisma.shippingZone.findUnique({
+      where: { governorate: nextGovernorate },
+    });
+    if (collision && collision.id !== id) {
+      throw governorateExistsError(nextGovernorate, collision.id);
+    }
+  }
+
+  try {
+    const updated = await prisma.shippingZone.update({
+      where: { id },
+      data: {
+        ...(input.governorate ? { governorate: nextGovernorate } : {}),
+        ...(input.zone !== undefined ? { zone: input.zone?.trim() ?? null } : {}),
+        ...(input.deliveryFee !== undefined ? { deliveryFee: round2(input.deliveryFee) } : {}),
+        ...(input.estimatedDays !== undefined ? { estimatedDays: input.estimatedDays } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+      },
+    });
+    return hydrateAdminZone(updated);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const raced = await prisma.shippingZone.findUnique({ where: { governorate: nextGovernorate } });
+      throw governorateExistsError(nextGovernorate, raced?.id ?? "");
+    }
+    throw error;
+  }
 }
 
 /** Delete a shipping zone (admin). */

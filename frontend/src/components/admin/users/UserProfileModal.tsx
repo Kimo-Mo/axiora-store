@@ -28,7 +28,7 @@ interface UserProfileModalProps {
 export function UserProfileModal({ user, onClose, currentAdminId }: UserProfileModalProps) {
   const [copied, setCopied] = useState(false);
   const { data: ordersData, isPending: ordersPending } = useUserOrdersQuery(user?.id ?? null);
-  const orders = ordersData?.results ?? [];
+  const orders = ordersData?.orders ?? [];
 
   const fmt = (d: string) => new Date(d).toLocaleDateString();
   const fmtDT = (d: string) => new Date(d).toLocaleString();
@@ -178,23 +178,23 @@ export function UserProfileModal({ user, onClose, currentAdminId }: UserProfileM
                       className="flex flex-wrap items-center justify-between border-b border-border pb-2 last:border-0 last:pb-0 gap-2">
                       <div className="flex items-center gap-3">
                         <span className="text-sm font-medium text-foreground">
-                          {order.order_number}
+                          {order.orderNumber}
                         </span>
                         <span className="text-sm text-muted-foreground">
-                          {fmt(order.created_at)}
+                          {fmt(order.createdAt)}
                         </span>
                       </div>
                       <div className="flex items-center gap-3">
                         <OrderStatusBadge status={order.status} />
                         <span className="text-sm font-medium">
-                          {order.currency} {parseFloat(order.total_price).toFixed(2)}
+                          {order.currency} {order.total}
                         </span>
                       </div>
                     </div>
                   ))}
-                  {(ordersData?.count ?? 0) > 10 && (
+                  {(ordersData?.pagination.total ?? 0) > 10 && (
                     <p className="text-xs text-muted-foreground text-center mt-2">
-                      Showing most recent 10 orders ({ordersData?.count} total).
+                      Showing most recent 10 orders ({ordersData?.pagination.total} total).
                     </p>
                   )}
                 </div>

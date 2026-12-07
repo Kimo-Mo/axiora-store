@@ -5,7 +5,6 @@ import {
   type AdjustmentsQueryInput,
   type InventoryQueryInput,
   stockAdjustmentSchema,
-  updateLowStockThresholdSchema,
 } from "./inventory.schemas.js";
 
 export async function listInventory(req: Request, res: Response): Promise<void> {
@@ -30,17 +29,6 @@ export async function listAdjustments(req: Request, res: Response): Promise<void
   const result = await inventoryService.listAdjustments(
     req.query as unknown as AdjustmentsQueryInput,
   );
-  res.json({ success: true, data: result });
-}
-
-export async function getSettings(_req: Request, res: Response): Promise<void> {
-  const threshold = await inventoryService.getLowStockThreshold();
-  res.json({ success: true, data: { lowStockThreshold: threshold } });
-}
-
-export async function updateSettings(req: Request, res: Response): Promise<void> {
-  const { lowStockThreshold } = updateLowStockThresholdSchema.parse(req.body);
-  const result = await inventoryService.updateLowStockThreshold(lowStockThreshold);
   res.json({ success: true, data: result });
 }
 

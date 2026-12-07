@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
-import { getLowStockThreshold } from "../inventory/inventory.service.js";
+import { getLowStockThreshold } from "../settings/settings.service.js";
 
 export interface DashboardStats {
   orders: {

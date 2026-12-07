@@ -87,5 +87,34 @@ export const StatusChangeSchema = z
   .strict();
 
 export const AdminListOrdersQuerySchema = ListOrdersQuerySchema.extend({
-  q: z.string().trim().min(2).max(40).optional(),
-});
+  // Admin rows are wider, and the contract grants a 1..100 page size — the
+  // broader bound than the storefront list's max(50) is re-declared here so
+  // the clamp cannot reject what admin-orders-api.md §1 promises.
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  paymentMethod: PaymentMethodSchema.optional(),
+  from: z
+    .string()
+    .trim()
+    .refine((value) => !Number.isNaN(Date.parse(value)), { message: "Expected an ISO date" })
+    .optional(),
+  to: z
+    .string()
+    .trim()
+    .refine((value) => !Number.isNaN(Date.parse(value)), { message: "Expected an ISO date" })
+    .optional(),
+  q: z.string().trim().min(2).max(120).optional(),
+  // Exact-match customer filter so the admin users screen can list one
+  // customer's orders without the retired `/orders/admin/all` endpoint.
+  userId: z.string().uuid().optional(),
+}).refine(
+  (value) =>
+    !value.from || !value.to || Date.parse(value.from) <= Date.parse(value.to),
+  { message: "`from` must be before or equal to `to`", path: ["from"] },
+);
+
+/** Admin cancellation: optional reason, captured once at the confirm dialog. */
+export const CancelOrderSchema = z
+  .object({
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();

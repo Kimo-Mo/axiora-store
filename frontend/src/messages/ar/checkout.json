@@ -57,7 +57,9 @@
     "estimatedDelivery": "التوصيل المتوقع خلال {days} يوم",
     "estimatedDeliveryOne": "التوصيل المتوقع خلال يوم واحد",
     "itemsCount": "{count} منتج",
-    "payOnDelivery": "الدفع عند الاستلام"
+    "payOnDelivery": "الدفع عند الاستلام",
+    "freeDeliveryApplied": "تم تطبيق التوصيل المجاني",
+    "freeDeliveryAppliedWithThreshold": "تم تطبيق التوصيل المجاني — وصل مجموع مشترياتك إلى {threshold} ج.م."
   },
   "emptyCart": {
     "title": "سلتك فارغة",
@@ -105,6 +107,7 @@
     "quoteFailed": "تعذر حساب ملخص الطلب. حاول مرة أخرى.",
     "placeOrderFailed": "تعذر إتمام الطلب. حاول مرة أخرى.",
     "deliveryUnavailable": "التوصيل غير متاح حالياً لهذه المحافظة",
-    "generic": "حدث خطأ. حاول مرة أخرى."
+    "generic": "حدث خطأ. حاول مرة أخرى.",
+    "paymentMethodDisabled": "طريقة الدفع هذه لم تعد متاحة. اختر طريقة أخرى."
   }
 }

@@ -8,7 +8,6 @@ import { toast } from 'sonner';
 
 export const ADMIN_INVENTORY_QUERY_KEY = ['admin', 'inventory'] as const;
 export const ADMIN_INVENTORY_ADJUSTMENTS_QUERY_KEY = ['admin', 'inventory', 'adjustments'] as const;
-export const ADMIN_LOW_STOCK_THRESHOLD_QUERY_KEY = ['admin', 'inventory', 'threshold'] as const;
 
 export interface InventoryQueryParams {
   page?: number;
@@ -56,31 +55,5 @@ export function useInventoryAdjustmentsQuery(params: AdjustmentsQueryParams = {}
     queryFn: () => adminApi.listInventoryAdjustments(params),
     enabled,
     staleTime: 30 * 1000,
-  });
-}
-
-export function useLowStockThresholdQuery() {
-  return useQuery<{ lowStockThreshold: number }>({
-    queryKey: ADMIN_LOW_STOCK_THRESHOLD_QUERY_KEY,
-    queryFn: () => adminApi.getLowStockThreshold(),
-    staleTime: 60 * 1000,
-  });
-}
-
-export function useUpdateLowStockThresholdMutation() {
-  const queryClient = useQueryClient();
-  const t = useTranslations('admin.toasts');
-
-  return useMutation({
-    mutationFn: (threshold: number) => adminApi.updateLowStockThreshold(threshold),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ADMIN_LOW_STOCK_THRESHOLD_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ADMIN_INVENTORY_QUERY_KEY });
-      queryClient.invalidateQueries({ queryKey: ADMIN_DASHBOARD_STATS_KEY });
-      toast.success(t('thresholdUpdated'));
-    },
-    onError: (error: unknown) => {
-      toast.error(getApiErrorMessage(error, t('thresholdUpdateFailed')));
-    },
   });
 }
