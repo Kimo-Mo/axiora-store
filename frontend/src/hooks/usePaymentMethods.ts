@@ -11,16 +11,15 @@ export const paymentKeys = {
 /**
  * Payment methods the store currently offers (public, read-only).
  *
- * These are capability flags an admin owns, not customer state, so they change
- * rarely — a long staleTime keeps the checkout payment step from refetching on
- * every visit, and the list is what keeps the UI from offering a method the
- * backend would refuse (FR-016).
+ * These are capability flags an admin owns, so they can change at any time
+ * (Phase 13 payment settings). Always refetch on mount: a stale list must never
+ * keep offering a method the backend would now refuse (FR-043/FR-016).
  */
 export function usePaymentMethods() {
-  const { data, isLoading, isError } = useQuery<PaymentMethodsDto>({
+  const { data, isLoading, isError, refetch } = useQuery<PaymentMethodsDto>({
     queryKey: paymentKeys.methods,
     queryFn: () => paymentService.getPaymentMethods(),
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
   });
 
   const methods = (data?.methods ?? [])
@@ -32,6 +31,7 @@ export function usePaymentMethods() {
     currency: data?.currency ?? 'EGP',
     isLoading,
     isError,
+    refetch,
   };
 }
 

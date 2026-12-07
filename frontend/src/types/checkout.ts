@@ -27,6 +27,11 @@ export interface CheckoutQuoteDto {
   estimatedDays: number | null;
   isOrderable: boolean;
   unavailableItems: UnavailableItemDto[];
+  /**
+   * Display metadata for the free-delivery rule. The charge decision is already
+   * applied to `shippingFee`/`total` by the server; the UI never recomputes it.
+   */
+  freeDelivery: { active: boolean; threshold: string | null };
 }
 
 export interface UnavailableItemDto {

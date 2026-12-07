@@ -1,20 +1,27 @@
 'use client';
 
 import { Link, useRouter } from '@/i18n/navigation';
-import { useTranslations } from 'next-intl';
-import { ArrowRight, ShoppingBag, ShieldCheck } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
+import { ArrowRight, ShoppingBag, ShieldCheck, Truck } from 'lucide-react';
 import { useCart } from '@/hooks/useCart';
 import { useAuthModal } from '@/providers/AuthModalProvider';
+import { usePublicSettings } from '@/hooks/usePublicSettings';
 import { Button } from '@/components/ui';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui';
 import { Separator } from '@/components/ui';
+import { formatMoney } from '@/lib/utils';
 import { toast } from 'sonner';
 
 export default function CartSummary() {
   const t = useTranslations('cart');
+  const locale = useLocale();
   const { subtotal, itemCount, hasUnavailableItems, isAuthenticated, currency } = useCart();
   const { openModal } = useAuthModal();
+  const { freeShippingThreshold } = usePublicSettings();
   const router = useRouter();
+
+  // Display-only hint; actual shipping waiver is computed server-side at quote time.
+  const showFreeDeliveryHint = freeShippingThreshold !== null && freeShippingThreshold > 0;
 
   const handleProceedToCheckout = () => {
     if (hasUnavailableItems) {
@@ -57,6 +64,15 @@ export default function CartSummary() {
         <div className="flex justify-between text-xs text-muted-foreground pt-1">
           <span>{t('shippingCalculated')}</span>
         </div>
+
+        {showFreeDeliveryHint && (
+          <div className="flex items-center gap-2 text-xs text-primary">
+            <Truck className="size-4 shrink-0" />
+            <span>
+              {t('freeDeliveryHint', { amount: formatMoney(freeShippingThreshold, locale) })}
+            </span>
+          </div>
+        )}
 
         <Separator />
 

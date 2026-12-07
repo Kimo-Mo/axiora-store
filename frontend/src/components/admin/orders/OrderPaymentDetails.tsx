@@ -1,35 +1,79 @@
+import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
-
-import type { OrderPaymentDetails as PaymentDetailsType } from '@/types/admin/orders';
+import type { AdminOrderDto } from '@/types/admin/orders';
 
 interface OrderPaymentDetailsProps {
-  paymentDetails: PaymentDetailsType | null;
+  order: AdminOrderDto;
 }
 
-export function OrderPaymentDetails({ paymentDetails }: OrderPaymentDetailsProps) {
-  if (!paymentDetails) return null;
+/**
+ * Payment state and provider attempts. Only display-safe fields are rendered —
+ * no credential, key or secret ever appears here (FR-012, FR-042).
+ */
+export function OrderPaymentDetails({ order }: OrderPaymentDetailsProps) {
+  const t = useTranslations('admin.orders.detail');
+  const tPaymentStatus = useTranslations('orders.paymentStatus');
+  const tPayment = useTranslations('admin.orders.paymentMethod');
+  const tTx = useTranslations('admin.orders.detail.transactionStatus');
 
   return (
-    <div>
-      <div className="text-sm font-medium text-foreground mb-3">Payment</div>
-        <div className="grid grid-cols-2 gap-3 text-sm bg-muted/30 rounded-lg p-4 border border-border">
-          <div>
-            <div className="text-muted-foreground text-xs mb-0.5">Gateway</div>
-            <div className="text-foreground">{paymentDetails.gateway_name}</div>
+    <section className="rounded-lg border border-border bg-card p-4">
+      <h2 className="text-sm font-semibold text-foreground">{t('paymentTitle')}</h2>
+
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div>
+          <div className="text-xs text-muted-foreground">{t('paymentMethod')}</div>
+          <div className="mt-0.5 text-sm text-foreground">{tPayment(order.paymentMethod)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-muted-foreground">{t('paymentStatus')}</div>
+          <div className="mt-0.5 text-sm text-foreground">
+            {tPaymentStatus(order.paymentStatus)}
           </div>
-          <div>
-            <div className="text-muted-foreground text-xs mb-0.5">Status</div>
-            <Badge variant="outline" className="border-border text-xs capitalize">
-              {paymentDetails.status}
-            </Badge>
-          </div>
-          <div>
-            <div className="text-muted-foreground text-xs mb-0.5">Amount Paid</div>
-            <div className="text-foreground">
-            {paymentDetails.currency} {parseFloat(paymentDetails.amount).toFixed(2)}
-            </div>
+        </div>
+        <div>
+          <div className="text-xs text-muted-foreground">{t('refundOwed')}</div>
+          <div className="mt-0.5 text-sm text-foreground">
+            {order.payments.refundOwed ? t('refundOwedYes') : t('refundOwedNo')}
           </div>
         </div>
       </div>
+
+      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t('transactionsTitle')}
+      </h3>
+      {order.transactions.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">{t('noTransactions')}</p>
+      ) : (
+        <div className="mt-2 space-y-2">
+          {order.transactions.map((transaction) => (
+            <div
+              key={transaction.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 p-3 text-sm"
+            >
+              <div>
+                <div className="font-medium text-foreground" dir="ltr">
+                  {transaction.provider}
+                  {transaction.providerTransactionId
+                    ? ` · ${transaction.providerTransactionId}`
+                    : ''}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {new Date(transaction.createdAt).toLocaleString()}
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Badge variant="outline" className="text-xs">
+                  {tTx(transaction.status)}
+                </Badge>
+                <span className="font-semibold text-foreground">
+                  {transaction.currency} {transaction.amount}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

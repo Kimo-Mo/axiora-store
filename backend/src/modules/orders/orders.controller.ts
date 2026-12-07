@@ -59,3 +59,11 @@ export async function changeStatus(req: Request, res: Response): Promise<void> {
   const order = await ordersService.changeOrderStatus({ orderNumber, adminUserId, status, note });
   res.status(200).json({ success: true, data: order });
 }
+
+export async function cancelAdmin(req: Request, res: Response): Promise<void> {
+  const adminUserId = req.user!.id;
+  const { orderNumber } = req.params;
+  const { reason } = req.body as { reason?: string };
+  const result = await ordersService.adminCancelOrder({ orderNumber, adminUserId, reason });
+  res.status(200).json({ success: true, data: result });
+}

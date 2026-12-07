@@ -12,6 +12,25 @@ import type {
   SpecificationDto,
   VariantAttributeInput,
 } from '@/types/admin';
+import type {
+  AdminCancelResultDto,
+  AdminOrderDto,
+  AdminOrderListParams,
+  AdminOrderListResultDto,
+  AdminStatusChangePayload,
+} from '@/types/admin/orders';
+import type {
+  AdminSettingDto,
+  AdminSettingsDto,
+  PublicSettingsDto,
+  SettingKey,
+  UpdateSettingPayload,
+} from '@/types/admin/settings';
+import type {
+  AdminShippingZoneDto,
+  CreateShippingZonePayload,
+  UpdateShippingZonePayload,
+} from '@/types/admin/shipping';
 
 export type { PaginatedResult };
 
@@ -327,18 +346,88 @@ export const adminApi = {
     return data.data;
   },
 
-  async getLowStockThreshold(): Promise<{ lowStockThreshold: number }> {
-    const { data } = await api.get<{ success: boolean; data: { lowStockThreshold: number } }>(
-      '/admin/inventory/settings'
+  // ─── Orders ──────────────────────────────────────────────────────────────
+  async listOrders(params: AdminOrderListParams = {}): Promise<AdminOrderListResultDto> {
+    const { data } = await api.get<{ success: boolean; data: AdminOrderListResultDto }>(
+      '/admin/orders',
+      { params }
     );
     return data.data;
   },
 
-  async updateLowStockThreshold(lowStockThreshold: number): Promise<{ lowStockThreshold: number }> {
-    const { data } = await api.put<{ success: boolean; data: { lowStockThreshold: number } }>(
-      '/admin/inventory/settings',
-      { lowStockThreshold }
+  async getOrder(orderNumber: string): Promise<AdminOrderDto> {
+    const { data } = await api.get<{ success: boolean; data: AdminOrderDto }>(
+      `/admin/orders/${encodeURIComponent(orderNumber)}`
     );
+    return data.data;
+  },
+
+  async updateOrderStatus(
+    orderNumber: string,
+    payload: AdminStatusChangePayload
+  ): Promise<AdminOrderDto> {
+    const { data } = await api.patch<{ success: boolean; data: AdminOrderDto }>(
+      `/admin/orders/${encodeURIComponent(orderNumber)}/status`,
+      payload
+    );
+    return data.data;
+  },
+
+  async cancelOrder(orderNumber: string, reason?: string): Promise<AdminCancelResultDto> {
+    const { data } = await api.post<{ success: boolean; data: AdminCancelResultDto }>(
+      `/admin/orders/${encodeURIComponent(orderNumber)}/cancel`,
+      { reason }
+    );
+    return data.data;
+  },
+
+  // ─── Shipping zones ──────────────────────────────────────────────────────
+  async listShippingZones(): Promise<AdminShippingZoneDto[]> {
+    const { data } = await api.get<{ success: boolean; data: { zones: AdminShippingZoneDto[] } }>(
+      '/admin/shipping'
+    );
+    return data.data.zones;
+  },
+
+  async createShippingZone(payload: CreateShippingZonePayload): Promise<AdminShippingZoneDto> {
+    const { data } = await api.post<{ success: boolean; data: AdminShippingZoneDto }>(
+      '/admin/shipping',
+      payload
+    );
+    return data.data;
+  },
+
+  async updateShippingZone(
+    id: string,
+    payload: UpdateShippingZonePayload
+  ): Promise<AdminShippingZoneDto> {
+    const { data } = await api.patch<{ success: boolean; data: AdminShippingZoneDto }>(
+      `/admin/shipping/${id}`,
+      payload
+    );
+    return data.data;
+  },
+
+  async deleteShippingZone(id: string): Promise<void> {
+    await api.delete(`/admin/shipping/${id}`);
+  },
+
+  // ─── Settings ────────────────────────────────────────────────────────────
+  async listSettings(): Promise<AdminSettingsDto> {
+    const { data } = await api.get<{ success: boolean; data: AdminSettingsDto }>('/admin/settings');
+    return data.data;
+  },
+
+  async updateSetting(key: SettingKey, payload: UpdateSettingPayload): Promise<AdminSettingDto> {
+    const { data } = await api.patch<{ success: boolean; data: AdminSettingDto }>(
+      `/admin/settings/${encodeURIComponent(key)}`,
+      payload
+    );
+    return data.data;
+  },
+
+  async getPublicSettings(): Promise<PublicSettingsDto> {
+    const { data } = await api.get<{ success: boolean; data: PublicSettingsDto }>('/settings/public');
     return data.data;
   },
 };

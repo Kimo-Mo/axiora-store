@@ -2,50 +2,20 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma.js";
 import { NotFoundError, ValidationError } from "../../shared/errors.js";
 import { buildAdminListResult } from "../../shared/utils/pagination.js";
+import { getLowStockThreshold } from "../settings/settings.service.js";
 import type {
   AdjustmentsQueryInput,
   InventoryQueryInput,
   StockAdjustmentInput,
 } from "./inventory.schemas.js";
 
-const DEFAULT_LOW_STOCK_THRESHOLD = 5;
-const SETTING_LOW_STOCK_KEY = "low_stock_threshold";
-
-export async function getLowStockThreshold(): Promise<number> {
-  const setting = await prisma.setting.findUnique({
-    where: { key: SETTING_LOW_STOCK_KEY },
-  });
-
-  if (!setting || setting.value === null || setting.value === undefined) {
-    return DEFAULT_LOW_STOCK_THRESHOLD;
-  }
-
-  if (typeof setting.value === "number") {
-    return setting.value;
-  }
-
-  if (typeof setting.value === "object" && "threshold" in (setting.value as Record<string, unknown>)) {
-    const threshold = (setting.value as { threshold: unknown }).threshold;
-    return typeof threshold === "number" ? threshold : DEFAULT_LOW_STOCK_THRESHOLD;
-  }
-
-  return DEFAULT_LOW_STOCK_THRESHOLD;
-}
-
-export async function updateLowStockThreshold(threshold: number): Promise<{ lowStockThreshold: number }> {
-  await prisma.setting.upsert({
-    where: { key: SETTING_LOW_STOCK_KEY },
-    create: {
-      key: SETTING_LOW_STOCK_KEY,
-      value: { threshold },
-    },
-    update: {
-      value: { threshold },
-    },
-  });
-
-  return { lowStockThreshold: threshold };
-}
+/**
+ * The low-stock threshold is owned by the settings registry and read through
+ * the settings service (single source of truth): the inventory screens and
+ * the dashboard KPI can never diverge, and the Settings page is the only
+ * place the value is edited.
+ */
+export { getLowStockThreshold };
 
 const inventoryVariantInclude = {
   product: {

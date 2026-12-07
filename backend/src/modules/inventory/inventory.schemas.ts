@@ -38,17 +38,6 @@ export const adjustmentsQuerySchema = z
   })
   .strict();
 
-export const updateLowStockThresholdSchema = z
-  .object({
-    lowStockThreshold: z
-      .number()
-      .int("Threshold must be an integer")
-      .min(0, "Threshold cannot be negative")
-      .max(100_000, "Threshold is too large"),
-  })
-  .strict();
-
 export type InventoryQueryInput = z.infer<typeof inventoryQuerySchema>;
 export type StockAdjustmentInput = z.infer<typeof stockAdjustmentSchema>;
 export type AdjustmentsQueryInput = z.infer<typeof adjustmentsQuerySchema>;
-export type UpdateLowStockThresholdInput = z.infer<typeof updateLowStockThresholdSchema>;

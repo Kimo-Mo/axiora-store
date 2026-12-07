@@ -6,7 +6,6 @@ import {
   adjustmentsQuerySchema,
   inventoryQuerySchema,
   stockAdjustmentSchema,
-  updateLowStockThresholdSchema,
 } from "./inventory.schemas.js";
 
 export const adminInventoryRouter = Router();
@@ -27,15 +26,4 @@ adminInventoryRouter.get(
   "/adjustments",
   validate({ query: adjustmentsQuerySchema }),
   asyncHandler(controller.listAdjustments),
-);
-
-adminInventoryRouter.get(
-  "/settings",
-  asyncHandler(controller.getSettings),
-);
-
-adminInventoryRouter.put(
-  "/settings",
-  validate({ body: updateLowStockThresholdSchema }),
-  asyncHandler(controller.updateSettings),
 );

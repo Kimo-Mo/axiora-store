@@ -5,6 +5,7 @@ import { validate } from "../../shared/middleware/validate.js";
 import * as controller from "./orders.controller.js";
 import {
   AdminListOrdersQuerySchema,
+  CancelOrderSchema,
   CheckoutQuoteSchema,
   CreateOrderSchema,
   ListOrdersQuerySchema,
@@ -82,4 +83,10 @@ adminOrdersRouter.patch(
   "/:orderNumber/status",
   validate({ params: OrderNumberParamSchema, body: StatusChangeSchema }),
   asyncHandler(controller.changeStatus),
+);
+
+adminOrdersRouter.post(
+  "/:orderNumber/cancel",
+  validate({ params: OrderNumberParamSchema, body: CancelOrderSchema }),
+  asyncHandler(controller.cancelAdmin),
 );

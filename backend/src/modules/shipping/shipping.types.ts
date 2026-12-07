@@ -14,7 +14,9 @@ export interface ShippingRateDto {
   estimatedDays: number;
 }
 
-export interface ShippingZoneAdminDto extends ShippingRateDto {
+export interface ShippingZoneAdminDto extends Omit<ShippingRateDto, "deliveryFee"> {
+  /** Admin wire format is a fixed 2-decimal string. */
+  deliveryFee: string;
   isActive: boolean;
 }
 

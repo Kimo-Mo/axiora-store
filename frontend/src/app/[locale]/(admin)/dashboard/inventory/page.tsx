@@ -11,9 +11,10 @@ import { StockAdjustmentDialog } from '@/components/admin/inventory/StockAdjustm
 import { AdjustmentHistorySheet } from '@/components/admin/inventory/AdjustmentHistorySheet';
 import {
   useAdminInventoryQuery,
-  useLowStockThresholdQuery,
 } from '@/hooks/admin/useInventoryHooks';
+import { useSettingsQuery } from '@/hooks/admin/useSettingsQuery';
 import { useAdminDashboardStatsQuery } from '@/hooks/admin/useAdminDashboardStatsQuery';
+import { getSettingValue } from '@/types/admin/settings';
 import type { InventoryVariantDto } from '@/types/admin';
 
 export default function AdminInventoryPage() {
@@ -48,9 +49,10 @@ export default function AdminInventoryPage() {
   const [historyVariant, setHistoryVariant] = useState<InventoryVariantDto | null>(null);
   const [historySheetOpen, setHistorySheetOpen] = useState(false);
 
-  // Queries
-  const { data: thresholdData } = useLowStockThresholdQuery();
-  const currentThreshold = thresholdData?.lowStockThreshold ?? 5;
+  // Queries — the threshold is owned by the Settings page now; the KPI card
+  // only reads it back through the shared settings query.
+  const { data: settingsData } = useSettingsQuery();
+  const currentThreshold = getSettingValue(settingsData?.settings, 'LOW_STOCK_THRESHOLD') ?? 5;
 
   const { data: inventoryData, isLoading } = useAdminInventoryQuery({
     page,

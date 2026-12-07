@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
-import { AlertCircle, Loader2, MapPin } from 'lucide-react';
+import { AlertCircle, Loader2, MapPin, Truck } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardHeader, CardTitle, Separator } from '@/components/ui';
 import { formatMoney as formatCurrency } from '@/lib/utils';
 import { useCart } from '@/hooks/useCart';
@@ -88,6 +88,16 @@ export function CheckoutSummary({
               {quote ? formatMoney(quote.shippingFee) : '—'}
             </span>
           </div>
+          {quote?.freeDelivery.active && (
+            <p className="flex items-center gap-1.5 text-xs font-medium text-success">
+              <Truck className="h-3.5 w-3.5" />
+              {quote.freeDelivery.threshold
+                ? t('summary.freeDeliveryAppliedWithThreshold', {
+                    threshold: quote.freeDelivery.threshold,
+                  })
+                : t('summary.freeDeliveryApplied')}
+            </p>
+          )}
           {/* The COD fee is a COD-only charge: showing a permanently-zero line
               on an online order would read as a real, missing amount (FR-002). */}
           {paymentMethod === 'COD' && (

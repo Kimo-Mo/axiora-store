@@ -1,75 +1,155 @@
-// Admin-scoped order types, sourced from OrderListSerializer & OrderDetailSerializer
+/**
+ * Admin order DTOs — mirror `backend/src/modules/orders/orders.types.ts`
+ * (admin-orders-api.md). Money values are strings on the wire; the storefront
+ * quote types keep numbers and are separate.
+ */
 
-export type OrderStatus = 'pending' | 'completed' | 'cancelled' | 'paid' | 'processing' | 'failed';
+import type { ShippingAddressSnapshot } from '@/types/order';
 
-export interface OrderPaymentDetails {
-  gateway_id: number;
-  gateway_name: string;
-  status: string;
+export type OrderStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'PROCESSING'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED'
+  | 'FAILED'
+  | 'RETURNED';
+
+export type OrderPaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+export type AdminPaymentMethod = 'COD' | 'ONLINE';
+export type PaymentTransactionStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'REFUNDED';
+
+export interface AdminOrderCustomerSummary {
+  id: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+}
+
+export interface AdminOrderCustomerDetail extends AdminOrderCustomerSummary {
+  phoneVerified: boolean;
+}
+
+export interface AdminOrderItemDto {
+  id: string;
+  productNameSnapshot: string;
+  skuSnapshot: string;
+  variantSnapshot: {
+    variantId: string;
+    nameAr: string;
+    nameEn: string;
+    sku: string;
+    attributes: Record<string, { nameAr: string; nameEn: string }>;
+  };
+  unitPrice: string;
+  quantity: number;
+  lineTotal: string;
+  imageSnapshot: string | null;
+}
+
+export interface AdminPaymentTransactionDto {
+  id: string;
+  provider: string;
+  providerTransactionId: string | null;
   amount: string;
   currency: string;
+  status: PaymentTransactionStatus;
+  createdAt: string;
+  metadata: Record<string, unknown> | null;
 }
 
-export interface AdminOrder {
-  id: number;
-  order_number: string;
+export interface AdminCodVerificationDto {
+  deliveryPhone: string;
+  accountPhone: string | null;
+  accountPhoneVerified: boolean;
+  verifiedMismatch: boolean;
+}
+
+export interface AdminOrderListItemDto {
+  id: string;
+  orderNumber: string;
   status: OrderStatus;
-  total_price: string;
-  subtotal: string;
-  tax: string;
+  paymentMethod: AdminPaymentMethod;
+  paymentStatus: OrderPaymentStatus;
+  total: string;
   currency: string;
-  discount_total: string;
-  coupon_code: string | null;
-  created_at: string;
-  user: {
-    id: number;
-    full_name: string;
-    email: string;
-    username: string;
+  itemCount: number;
+  createdAt: string;
+  customer: AdminOrderCustomerSummary;
+}
+
+export interface AdminOrderPaginationDto {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface AdminOrderListResultDto {
+  orders: AdminOrderListItemDto[];
+  pagination: AdminOrderPaginationDto;
+}
+
+export interface AdminOrderStatusHistoryDto {
+  id: string;
+  status: OrderStatus;
+  actor: 'CUSTOMER' | 'ADMIN' | 'SYSTEM';
+  note: string | null;
+  createdAt: string;
+}
+
+/** Full admin detail — stored values only, never recalculated. */
+export interface AdminOrderDto {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  paymentMethod: AdminPaymentMethod;
+  paymentStatus: OrderPaymentStatus;
+  subtotal: string;
+  discountTotal: string;
+  shippingFee: string;
+  codFee: string;
+  total: string;
+  currency: string;
+  shippingAddressSnapshot: ShippingAddressSnapshot;
+  customerPhoneSnapshot: string;
+  notes: string | null;
+  estimatedDeliveryDays: number | null;
+  items: AdminOrderItemDto[];
+  statusHistory: AdminOrderStatusHistoryDto[];
+  createdAt: string;
+  transactions: AdminPaymentTransactionDto[];
+  customer: AdminOrderCustomerDetail;
+  codVerification: AdminCodVerificationDto;
+  allowedNextStatuses: OrderStatus[];
+  allowedCancel: boolean;
+  payments: {
+    method: AdminPaymentMethod;
+    status: OrderPaymentStatus;
+    refundOwed: boolean;
   };
-  items_count: number;
-  payment_details: OrderPaymentDetails | null;
 }
 
-export interface AdminOrderItem {
-  id: number;
-  product_name: string;
-  product_slug: string;
-  quantity: number;
-  price: string;
-  currency: string;
-  created_at: string;
+export interface AdminCancelResultDto {
+  order: AdminOrderDto;
+  refundRecorded: boolean;
+  refundNotice: 'REFUND_OUTSIDE_STORE' | null;
 }
 
-export interface AdminOrderDetail {
-  id: number;
-  order_number: string;
-  user: string;
-  status: OrderStatus;
-  subtotal: string;
-  tax: string;
-  currency: string;
-  coupon_code: string | null;
-  discount_total: string;
-  total_price: string;
-  created_at: string;
-  items: AdminOrderItem[];
-  payment_details: OrderPaymentDetails | null;
-}
-
+/** Query parameters accepted by `GET /api/v1/admin/orders`. */
 export interface AdminOrderListParams {
-  filter?: string;
   page?: number;
-  page_size?: number;
-  search?: string;
+  limit?: number;
+  status?: OrderStatus;
+  paymentMethod?: AdminPaymentMethod;
+  from?: string;
+  to?: string;
+  q?: string;
+  userId?: string;
 }
 
-export interface AdminOrderUpdatePayload {
+export interface AdminStatusChangePayload {
   status: OrderStatus;
-  send_notification?: boolean;
-  notification_data?: {
-    subject: string;
-    message: string;
-    email_type: string; // default: 'default'
-  };
+  note?: string;
 }

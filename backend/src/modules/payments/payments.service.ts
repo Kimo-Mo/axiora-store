@@ -6,10 +6,8 @@ import { logSecurityEvent } from "../../shared/logger.js";
 import { round2 } from "../../shared/utils/currency.js";
 import { releaseOrderReservations } from "../orders/orders.service.js";
 import { DEFAULT_CURRENCY, type PaymentMethod } from "../orders/orders.types.js";
-import {
-  getPaymentProvider,
-  isPaymentProviderConfigured,
-} from "./payment-provider.factory.js";
+import { getEnabledPaymentMethods } from "../settings/settings.service.js";
+import { getPaymentProvider } from "./payment-provider.factory.js";
 import type { CreatePaymentInput } from "./payment-provider.interface.js";
 import type { InitiatePaymentInput } from "./payments.schemas.js";
 import type {
@@ -17,7 +15,6 @@ import type {
   PaymentMethodAvailabilityDto,
   PaymentMethodsDto,
   SettlementResult,
-  StorePaymentMethod,
 } from "./payments.types.js";
 
 /** Fallback when the expiry setting is absent or malformed (research D-2/D-7). */
@@ -32,32 +29,14 @@ const settlementInclude = {
   order: { include: { items: true } },
 } satisfies Prisma.PaymentTransactionInclude;
 
-// ── Settings (business toggles — constitution Principle IV) ──────────────────
+// ── Payment-method availability (derived — no stored toggle exists) ─────────
 
 /**
- * Payment-method enablement from `Setting.PAYMENT_METHODS_ENABLED`.
- *
- * An absent or malformed setting degrades to "the method is off" rather than
- * throwing: a storefront that cannot read a business setting should offer less,
- * not fail to load.
- */
-async function getEnabledMethodFlags(): Promise<Record<StorePaymentMethod, boolean>> {
-  const setting = await prisma.setting.findUnique({ where: { key: "PAYMENT_METHODS_ENABLED" } });
-  const value = setting?.value;
-  const read = (method: StorePaymentMethod): boolean =>
-    value && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)[method] === true
-      : false;
-  return { COD: read("COD"), ONLINE: read("ONLINE") };
-}
-
-/**
- * Online availability = the business flag AND the technical capability
- * (credentials present). Both are required — see `isPaymentProviderConfigured`.
+ * Online availability = gateway readiness (credentials present). COD needs no
+ * configuration and is always offered, so only ONLINE is ever gated here.
  */
 export async function isOnlinePaymentEnabled(): Promise<boolean> {
-  const flags = await getEnabledMethodFlags();
-  return flags.ONLINE && isPaymentProviderConfigured();
+  return getEnabledPaymentMethods().includes("ONLINE");
 }
 
 /** Abandoned-payment window in minutes (research D-2). */
@@ -77,11 +56,11 @@ async function getExpiryMinutes(): Promise<number> {
 // ── Payment-method listing (FR-016) ─────────────────────────────────────────
 
 export async function listEnabledMethods(): Promise<PaymentMethodsDto> {
-  const flags = await getEnabledMethodFlags();
+  const enabledMethods = new Set(await getEnabledPaymentMethods());
   const methods: PaymentMethodAvailabilityDto[] = [
-    { method: "COD" as PaymentMethod, enabled: flags.COD },
+    { method: "COD" as PaymentMethod, enabled: enabledMethods.has("COD") },
     // The flag alone would offer a payment the backend cannot complete.
-    { method: "ONLINE" as PaymentMethod, enabled: flags.ONLINE && isPaymentProviderConfigured() },
+    { method: "ONLINE" as PaymentMethod, enabled: enabledMethods.has("ONLINE") },
   ];
   return { methods, currency: DEFAULT_CURRENCY };
 }

@@ -85,7 +85,11 @@ export function assertTransition(
   code = "CONFLICT",
 ): void {
   if (canTransition(from, to, actor)) return;
-  const valid = allowedNextStatuses(from);
+  // Name only the next statuses this actor could actually choose; a system-only
+  // edge is not a valid option for an administrator.
+  const valid = allowedNextStatuses(from).filter((next) =>
+    canTransition(from, next, actor),
+  );
   const hint =
     valid.length > 0
       ? `Valid next statuses from ${from}: ${valid.join(", ")}.`
